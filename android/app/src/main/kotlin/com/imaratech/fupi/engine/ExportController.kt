@@ -39,6 +39,15 @@ internal class ExportController(
         if (!exportsDir.isDirectory && !exportsDir.mkdirs()) {
             throw EngineException(EngineErrorCode.EXPORT_FAILED, "Cannot create $exportsDir")
         }
+        val requiredBytes = ExportStorage.requiredBytes(spec.durationMs, width, height)
+        val availableBytes = exportsDir.usableSpace
+        if (availableBytes < requiredBytes) {
+            throw EngineException(
+                EngineErrorCode.INSUFFICIENT_STORAGE,
+                "Export needs $requiredBytes bytes free, $availableBytes available",
+                mapOf("requiredBytes" to requiredBytes, "availableBytes" to availableBytes),
+            )
+        }
         val session = Session(exportId, File(exportsDir, "$exportId.mp4"))
         this.session = session
         try {
@@ -123,11 +132,16 @@ internal class ExportController(
             finish()
             deleteOutput()
             Log.w(TAG, "Export $exportId failed: ${exportException.errorCodeName}", exportException)
+            val code = if (ExportStorage.isOutOfSpace(exportException)) {
+                EngineErrorCode.INSUFFICIENT_STORAGE
+            } else {
+                engineErrorCodeForExport(exportException.errorCode)
+            }
             events.emit(
                 "export.failed",
                 mapOf(
                     "exportId" to exportId,
-                    "code" to engineErrorCodeForExport(exportException.errorCode).wireValue,
+                    "code" to code.wireValue,
                     "message" to (exportException.message ?: exportException.errorCodeName),
                     "details" to mapOf(
                         "nativeErrorCode" to exportException.errorCode,

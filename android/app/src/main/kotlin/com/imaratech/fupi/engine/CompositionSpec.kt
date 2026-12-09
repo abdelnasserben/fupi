@@ -10,6 +10,9 @@ internal data class ClipSpec(
 
 /** `CompositionSpec` of the channel contract. See docs/ARCHITECTURE.md, section 2.2. */
 internal data class CompositionSpec(val clips: List<ClipSpec>) {
+    /** Duration of the clips played one after another. */
+    val durationMs: Long get() = clips.sumOf { it.endMs - it.startMs }
+
     companion object {
         /**
          * Parses and validates a decoded channel argument.

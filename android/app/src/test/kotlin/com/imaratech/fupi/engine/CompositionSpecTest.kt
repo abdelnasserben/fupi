@@ -78,6 +78,15 @@ class CompositionSpecTest {
     }
 
     @Test
+    fun `sums the clip durations`() {
+        val spec = CompositionSpec.fromArgument(
+            composition(clip(), clip(startMs = 0, endMs = 2500)),
+        )
+
+        assertEquals(5500L, spec.durationMs)
+    }
+
+    @Test
     fun `names the index of the invalid clip`() {
         assertInvalid(composition(clip(), clip(startMs = -1)), "clips[1].startMs")
     }

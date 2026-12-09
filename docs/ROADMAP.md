@@ -25,8 +25,8 @@ Une case n'est cochée qu'avec une preuve : sortie de commande, tests passés ou
 - [ ] Fonctionnement vérifié sur au moins un appareil Android physique.
 - [x] La prévisualisation de deux clips découpés est fluide et fidèle (étapes 5b et 6 du [rapport de test](testing/p0-device-report.md)).
 - [x] Le fichier exporté est lisible et correspond à la prévisualisation (étape 6 du [rapport de test](testing/p0-device-report.md)).
-- [ ] La progression remonte correctement, l'annulation fonctionne et ne laisse pas de fichier partiel.
-- [ ] Les erreurs courantes (fichier illisible, espace insuffisant, format non supporté) sont signalées proprement.
+- [x] La progression remonte correctement, l'annulation fonctionne et ne laisse pas de fichier partiel (étapes 6 et 7 du [rapport de test](testing/p0-device-report.md)).
+- [x] Les erreurs courantes (fichier illisible, espace insuffisant, format non supporté) sont signalées proprement. Le fichier illisible est vérifié sur l'appareil. L'espace insuffisant et le format non supporté sont couverts par des tests automatisés seulement, par décision du 2026-12-09 (voir le [rapport de test](testing/p0-device-report.md)).
 
 ### Décision attendue en fin de P0
 

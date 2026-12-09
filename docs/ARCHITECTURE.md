@@ -113,6 +113,7 @@ Précisions :
 - **Arrière-plan** : le moteur met la prévisualisation en pause dès que l'application n'est plus visible (Accueil, verrouillage, bouton retour qui renvoie la tâche en arrière-plan). L'événement `preview.state` habituel (`isPlaying: false`) est alors émis, et la lecture ne reprend pas automatiquement au retour. Sur Android, ce déclencheur est `onActivityStopped`, si bien qu'en multi-fenêtre la lecture continue tant que l'application reste visible.
 - **`previewSeekTo`** prend une position dans la composition entière, pas dans un clip. Une position au-delà de la durée est ramenée à la fin.
 - **Taille de sortie commune.** `previewCreate` et `exportStart` reçoivent les mêmes `width` et `height` (de 1 à 4096). Le moteur applique à chaque clip un effet Media3 `Presentation` (`LAYOUT_SCALE_TO_FIT`) vers cette taille, dans la prévisualisation comme dans l'export. Un clip d'une autre forme est donc ajusté sans déformation, avec des bandes de remplissage, et la prévisualisation montre exactement le cadre exporté. Les bandes sont transparentes dans la texture : Flutter affiche un fond noir derrière elle pour reproduire le fichier.
+- **Espace disque.** Avant de démarrer, le moteur estime la taille du fichier de façon pessimiste : `durée × (largeur × hauteur × 30 im/s × 0,25 bit/pixel + 320 kbit/s) / 8`. Il refuse l'export avec `insufficient_storage` si l'espace libre est inférieur à cette estimation plus 100 Mio de réserve, et le détail porte `requiredBytes` et `availableBytes`. Sur le Galaxy A55, la taille réelle mesurée est environ 40 % plus faible que l'estimation.
 - **`exportStart`** produit un MP4 en H.264 et AAC, à la taille demandée. Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.
 
 ---
@@ -163,13 +164,13 @@ Côté Dart, un code inconnu (par exemple venant d'une version future du moteur)
 
 ### 5.1. Correspondance avec les erreurs Media3
 
-Correspondance initiale. Elle sera vérifiée sur les constantes de Media3 1.11.1 à l'étape 7, puis couverte par des tests unitaires Kotlin.
+Les constantes ont été vérifiées dans Media3 1.11.1, et la correspondance est couverte par des tests unitaires Kotlin (`Media3ErrorsTest`, `ExportStorageTest`).
 
 | Code Fupi | `ExportException` (export) | `PlaybackException` (prévisualisation) |
 |---|---|---|
 | `media_unreadable` | `ERROR_CODE_IO_FILE_NOT_FOUND`, `ERROR_CODE_IO_NO_PERMISSION`, autres `ERROR_CODE_IO_*` en lecture | `ERROR_CODE_IO_FILE_NOT_FOUND`, `ERROR_CODE_IO_NO_PERMISSION`, `ERROR_CODE_PARSING_CONTAINER_MALFORMED` |
 | `unsupported_format` | `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED`, `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` | `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED`, `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED` |
-| `insufficient_storage` | Vérification préalable de l'espace, puis erreur d'écriture due à un disque plein | sans objet |
+| `insufficient_storage` | Refus de `exportStart` après la vérification préalable de l'espace. Pendant l'export, toute `ExportException` dont une cause signale `ENOSPC` (« No space left on device ») | sans objet |
 | `export_failed` / `preview_failed` | Tous les autres codes | Tous les autres codes |
 
 Le code Media3 d'origine est toujours transmis dans `details` (`nativeErrorCode`, `nativeErrorName`).

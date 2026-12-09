@@ -30,6 +30,11 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 | 2026-12-09 | 7 | Annulation d'un export de deux vidéos entières (~26,9 s) en cours | OK : « Export cancelled », aucun fichier partiel (`run-as ls`, trace `partial file exists: false`) | Utilisateur, journaux adb |
 | 2026-12-09 | 7 | Nouvel export complet de la même composition après l'annulation | OK : 30 735 048 octets en ~6 s (~9,1 Mbit/s, ~0,14 bit/pixel), seul fichier présent | Utilisateur, journaux adb |
 
+| 2026-12-09 | 7 | Export normal avec la vérification préalable de l'espace (88 Go libres) | OK : export terminé, aucun refus à tort | Utilisateur, `run-as ls` |
+| 2026-12-09 | 7 | Sélection d'un MP4 tronqué (1 Mo, sans métadonnées) | OK : `media_unreadable` affiché, aucun plantage | Utilisateur |
+| 2026-12-09 | 7 | Vidéo supprimée après sélection, puis prévisualisation de deux clips | OK : `preview.failed` en `media_unreadable` au second clip (`FileNotFoundException` sur l'URI du sélecteur) | Utilisateur, journaux adb |
+| 2026-12-09 | 7 | Même composition exportée | OK : `export.failed` en `media_unreadable`, aucun fichier partiel | Utilisateur, journaux adb, `run-as ls` |
+
 **Décision de fin d'étape 5 :** on garde `CompositionPlayer`. Il fonctionne dans tous les essais, et la solution de repli (un `ExoPlayer` par clip) n'est pas nécessaire.
 
 ## Constats à suivre
@@ -43,6 +48,9 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 - **Données effacées à chaque installation.** `flutter install` désinstalle d'abord l'ancienne version, ce qui efface `files/exports`. Il faut récupérer un export avant de réinstaller.
 
 ## Non testé
+
+- **Format non supporté** (`unsupported_format`) : aucun fichier de ce type n'a pu être produit sans outil vidéo sur le PC. La correspondance avec les codes Media3 est couverte par `Media3ErrorsTest`. Décision du 2026-12-09 : on s'en tient aux tests automatisés pour P0.
+- **Espace insuffisant** (`insufficient_storage`) : impossible de remplir le disque de l'appareil pour l'essai. L'estimation, la réserve et la détection de `ENOSPC` sont couvertes par `ExportStorageTest`.
 
 - Le repli vers le sélecteur de documents (Android 8 à 10).
 - La destruction réelle de l'activité, qui libère le moteur (`onDetachedFromEngine`) : elle ne se produit ni avec le bouton retour ni avec l'Accueil sur Android 17.
