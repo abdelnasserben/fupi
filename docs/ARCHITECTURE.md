@@ -93,6 +93,8 @@ Les erreurs passent par deux chemins :
 Précisions :
 
 - **`pickVideo`** ouvre le sélecteur système de médias, limité aux vidéos. Il ne demande aucune permission d'exécution. Les métadonnées sont lues avant de répondre : une vidéo illisible renvoie `media_unreadable` et non un `MediaInfo` incomplet.
+  - Sur Android, le moteur utilise le sélecteur photo système (`MediaStore.ACTION_PICK_IMAGES`) quand il est disponible, c'est-à-dire sous API 33 et plus, ou sous API 30 à 32 avec l'extension SDK R version 2 ou plus. Sinon, il utilise le sélecteur de documents (`ACTION_OPEN_DOCUMENT`).
+  - Les métadonnées sont lues avec `MediaMetadataRetriever`, hors du thread principal.
 - **`previewCreate`** crée la texture et le lecteur, puis prépare la composition. Le lecteur est en pause. La taille de la vidéo et la durée totale arrivent ensuite dans l'événement `preview.state`.
 - **`previewSeekTo`** prend une position dans la composition entière, pas dans un clip. Une position au-delà de la durée est ramenée à la fin.
 - **`exportStart`** produit un MP4 en H.264 et AAC, à la résolution de la source (réglage par défaut de Transformer). Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.

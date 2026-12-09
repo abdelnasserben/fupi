@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'engine_error.dart';
 import 'engine_info.dart';
+import 'media_info.dart';
 
 /// Single entry point to the native engine channels (docs/ARCHITECTURE.md).
 ///
@@ -23,6 +24,19 @@ class EngineClient {
       EngineErrorCode.internal,
       'Unexpected getEngineInfo result: $result',
     );
+  }
+
+  /// Opens the system video picker. Returns `null` if the user cancels.
+  Future<MediaInfo?> pickVideo() async {
+    final Object? result = await _invoke('pickVideo');
+    return switch (result) {
+      null => null,
+      final Map<Object?, Object?> map => MediaInfo.fromMap(map),
+      _ => throw EngineError(
+        EngineErrorCode.internal,
+        'Unexpected pickVideo result: $result',
+      ),
+    };
   }
 
   Future<Object?> _invoke(String method, [Object? arguments]) async {
