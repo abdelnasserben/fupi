@@ -1,0 +1,33 @@
+# P0 : rapport de tests sur appareil
+
+Résultats des essais manuels de P0, étape par étape. Ils servent de preuve pour les critères de sortie de `docs/ROADMAP.md`.
+
+## Appareil
+
+| Modèle | Android | Media3 | Flutter |
+|---|---|---|---|
+| Samsung SM A556E (Galaxy A55) | 17 (API 37) | 1.11.1 | 3.50.2 |
+
+## Résultats
+
+| Date | Étape | Essai | Résultat | Constat par |
+|---|---|---|---|---|
+| 2026-12-09 | 2 | `getEngineInfo` affiché au lancement | OK : contrat v1, android 17, media3 1.11.1 | Capture adb |
+| 2026-12-09 | 3 | Sélecteur photo système, annulation | OK : « Selection cancelled », aucune erreur | Capture et journaux adb |
+| 2026-12-09 | 3 | Sélection d'une vidéo portrait de 15 s | OK : nom, dimensions et durée corrects | Utilisateur |
+| 2026-12-09 | 5a | Prévisualisation d'un clip découpé : affichage, son, lecture/pause, déplacement, arrêt en fin de clip, recréation | OK | Utilisateur, journaux adb |
+| 2026-12-09 | 5b | Deux clips de la même vidéo lus à la suite : enchaînement, son, arrêt vers 6 000 ms | OK | Utilisateur |
+| 2026-12-09 | 5b | Clip portrait suivi d'un clip paysage (1920x1080) dans une sortie 1080x1920 | OK : clip paysage ajusté sans déformation, bandes transparentes en haut et en bas | Utilisateur, capture adb |
+| 2026-12-09 | 5b | Déplacement d'un clip à l'autre | OK | Utilisateur |
+
+## Constats à suivre
+
+- **Position finale.** En fin de lecture, `CompositionPlayer` signale une position légèrement supérieure à la durée (6 042 ms pour 6 000 ms). C'est sans effet sur l'écran de test, mais il faudra en tenir compte dans l'interface de P1.
+- **Bandes de remplissage.** Dans la prévisualisation, les bandes autour d'un clip d'une autre orientation sont transparentes. Il faudra vérifier à l'étape 8 qu'elles sont noires, ou du moins identiques, dans le fichier exporté.
+- **Avertissement Flutter au lancement.** Flutter 3.50 signale `Intent verification failed … This intent will be IGNORED in release builds` pour l'intent du launcher. Le démarrage en release reste à vérifier sur l'appareil (étape 9).
+- **Journaux.** Les erreurs récurrentes `Failed to query component interface for required system resources` viennent des codecs du système (Codec2) et n'affectent pas la lecture. `ConsumerBase is abandoned` apparaît quand une texture est libérée lors de la recréation d'une prévisualisation, ce qui est attendu.
+
+## Non testé
+
+- Le repli vers le sélecteur de documents (Android 8 à 10).
+- Le cycle de vie de la prévisualisation : arrière-plan, retour, rotation (étape 5c).

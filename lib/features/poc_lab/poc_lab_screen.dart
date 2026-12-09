@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/engine/composition_spec.dart';
@@ -23,7 +25,8 @@ class _PocLabScreenState extends State<PocLabScreen> {
   late final PreviewLabController _preview = PreviewLabController(
     widget.engineClient,
   );
-  MediaInfo? _media;
+  MediaInfo? _first;
+  MediaInfo? _second;
 
   @override
   void dispose() {
@@ -33,7 +36,7 @@ class _PocLabScreenState extends State<PocLabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final MediaInfo? media = _media;
+    final MediaInfo? first = _first;
     return Scaffold(
       appBar: AppBar(title: const Text('Fupi P0 lab')),
       body: ListView(
@@ -41,10 +44,17 @@ class _PocLabScreenState extends State<PocLabScreen> {
         children: <Widget>[
           _EngineInfoCard(engineInfo: _engineInfo),
           _VideoPickerCard(
+            label: 'Pick video 1',
             engineClient: widget.engineClient,
-            onPicked: (MediaInfo picked) => setState(() => _media = picked),
+            onPicked: (MediaInfo picked) => setState(() => _first = picked),
           ),
-          if (media != null) _PreviewCard(media: media, controller: _preview),
+          _VideoPickerCard(
+            label: 'Pick video 2 (optional)',
+            engineClient: widget.engineClient,
+            onPicked: (MediaInfo picked) => setState(() => _second = picked),
+          ),
+          if (first != null)
+            _PreviewCard(first: first, second: _second, controller: _preview),
         ],
       ),
     );
@@ -88,8 +98,13 @@ class _EngineInfoCard extends StatelessWidget {
 }
 
 class _VideoPickerCard extends StatefulWidget {
-  const _VideoPickerCard({required this.engineClient, required this.onPicked});
+  const _VideoPickerCard({
+    required this.label,
+    required this.engineClient,
+    required this.onPicked,
+  });
 
+  final String label;
   final EngineClient engineClient;
   final ValueChanged<MediaInfo> onPicked;
 
@@ -137,7 +152,7 @@ class _VideoPickerCardState extends State<_VideoPickerCard> {
           children: <Widget>[
             FilledButton(
               onPressed: _isPicking ? null : _pickVideo,
-              child: const Text('Pick video'),
+              child: Text(widget.label),
             ),
             const SizedBox(height: 12),
             Text(_status),
@@ -148,11 +163,31 @@ class _VideoPickerCardState extends State<_VideoPickerCard> {
   }
 }
 
-/// Previews the middle half of the picked video, a single trimmed clip.
-class _PreviewCard extends StatefulWidget {
-  const _PreviewCard({required this.media, required this.controller});
+/// Trimmed clip starting at a quarter of [media], ending at three quarters or
+/// after [maxLengthMs], whichever comes first.
+ClipSpec _clipFrom(MediaInfo media, {int? maxLengthMs}) {
+  final int startMs = media.durationMs ~/ 4;
+  final int endMs = media.durationMs * 3 ~/ 4;
+  return ClipSpec.trimmed(
+    media,
+    startMs: startMs,
+    endMs: maxLengthMs == null ? endMs : math.min(endMs, startMs + maxLengthMs),
+  );
+}
 
-  final MediaInfo media;
+/// Previews either one trimmed clip of [first], or a trimmed clip of [first]
+/// followed by one of [second] (or of [first] again when absent).
+///
+/// The output size is the displayed size of [first].
+class _PreviewCard extends StatefulWidget {
+  const _PreviewCard({
+    required this.first,
+    required this.second,
+    required this.controller,
+  });
+
+  final MediaInfo first;
+  final MediaInfo? second;
   final PreviewLabController controller;
 
   @override
@@ -160,24 +195,38 @@ class _PreviewCard extends StatefulWidget {
 }
 
 class _PreviewCardState extends State<_PreviewCard> {
+  static const int _twoClipsLengthMs = 3000;
+
   /// Slider position while the user drags it, before seeking.
   double? _dragPositionMs;
 
-  ClipSpec get _clip => ClipSpec.trimmed(
-    widget.media,
-    startMs: widget.media.durationMs ~/ 4,
-    endMs: widget.media.durationMs * 3 ~/ 4,
-  );
+  /// Description of the last composition opened.
+  String? _description;
 
-  Future<void> _open() => widget.controller.open(
-    CompositionSpec(<ClipSpec>[_clip]),
-    width: widget.media.width,
-    height: widget.media.height,
-  );
+  Future<void> _open(List<ClipSpec> clips) {
+    final CompositionSpec composition = CompositionSpec(clips);
+    setState(() {
+      _description =
+          '${clips.map((ClipSpec c) => '${c.startMs}-${c.endMs} ms').join(' + ')}'
+          ' = ${composition.durationMs} ms';
+    });
+    return widget.controller.open(
+      composition,
+      width: widget.first.width,
+      height: widget.first.height,
+    );
+  }
+
+  Future<void> _openOneClip() => _open(<ClipSpec>[_clipFrom(widget.first)]);
+
+  Future<void> _openTwoClips() => _open(<ClipSpec>[
+    _clipFrom(widget.first, maxLengthMs: _twoClipsLengthMs),
+    _clipFrom(widget.second ?? widget.first, maxLengthMs: _twoClipsLengthMs),
+  ]);
 
   @override
   Widget build(BuildContext context) {
-    final ClipSpec clip = _clip;
+    final String? description = _description;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -192,12 +241,23 @@ class _PreviewCardState extends State<_PreviewCard> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                FilledButton(
-                  onPressed: preview.isOpening ? null : _open,
-                  child: const Text('Preview middle half'),
+                Wrap(
+                  spacing: 8,
+                  children: <Widget>[
+                    FilledButton(
+                      onPressed: preview.isOpening ? null : _openOneClip,
+                      child: const Text('Preview 1 clip'),
+                    ),
+                    FilledButton(
+                      onPressed: preview.isOpening ? null : _openTwoClips,
+                      child: const Text('Preview 2 clips'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                Text('Clip ${clip.startMs}-${clip.endMs} ms of the source'),
+                if (description != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(description),
+                ],
                 if (textureId != null && aspectRatio != null) ...<Widget>[
                   const SizedBox(height: 12),
                   SizedBox(
