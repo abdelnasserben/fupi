@@ -26,6 +26,7 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
     private var mediaInfoReader: MediaInfoReader? = null
     private var backgroundExecutor: ExecutorService? = null
     private var preview: PreviewController? = null
+    private var activityStopObserver: ActivityStopObserver? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         mediaInfoReader = MediaInfoReader(binding.applicationContext)
@@ -52,14 +53,26 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         mediaInfoReader = null
     }
 
-    override fun onAttachedToActivity(binding: ActivityPluginBinding) = videoPicker.attach(binding)
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) = attachActivity(binding)
 
-    override fun onDetachedFromActivityForConfigChanges() = videoPicker.detach(cancelPending = false)
+    override fun onDetachedFromActivityForConfigChanges() = detachActivity(cancelPendingPick = false)
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
-        videoPicker.attach(binding)
+        attachActivity(binding)
 
-    override fun onDetachedFromActivity() = videoPicker.detach(cancelPending = true)
+    override fun onDetachedFromActivity() = detachActivity(cancelPendingPick = true)
+
+    private fun attachActivity(binding: ActivityPluginBinding) {
+        videoPicker.attach(binding)
+        // Never play the preview while the app is not visible. See docs/ARCHITECTURE.md, section 3.
+        activityStopObserver = ActivityStopObserver(binding.activity) { preview?.pauseIfPlaying() }
+    }
+
+    private fun detachActivity(cancelPendingPick: Boolean) {
+        activityStopObserver?.dispose()
+        activityStopObserver = null
+        videoPicker.detach(cancelPendingPick)
+    }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {

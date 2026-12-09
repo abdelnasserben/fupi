@@ -19,6 +19,9 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 | 2026-12-09 | 5b | Deux clips de la même vidéo lus à la suite : enchaînement, son, arrêt vers 6 000 ms | OK | Utilisateur |
 | 2026-12-09 | 5b | Clip portrait suivi d'un clip paysage (1920x1080) dans une sortie 1080x1920 | OK : clip paysage ajusté sans déformation, bandes transparentes en haut et en bas | Utilisateur, capture adb |
 | 2026-12-09 | 5b | Déplacement d'un clip à l'autre | OK | Utilisateur |
+| 2026-12-09 | 5c | Rotation pendant la lecture (activité non recréée, `configChanges`) | OK | Utilisateur |
+| 2026-12-09 | 5c | Accueil, verrouillage, bouton retour pendant la lecture, sans pause automatique | **Échec** : le son continue en arrière-plan. Le bouton retour renvoie la tâche en arrière-plan (`Task.moveTaskToBack`) sans détruire l'activité. | Utilisateur, journaux adb |
+| 2026-12-09 | 5c | Mêmes essais avec la pause automatique du moteur (`onActivityStopped`) | OK : son coupé à chaque sortie, ▶ affiché au retour, la lecture reprend à la demande. 3 pauses tracées. | Utilisateur, journaux adb |
 
 ## Constats à suivre
 
@@ -30,4 +33,5 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 ## Non testé
 
 - Le repli vers le sélecteur de documents (Android 8 à 10).
-- Le cycle de vie de la prévisualisation : arrière-plan, retour, rotation (étape 5c).
+- Les recréations successives d'une prévisualisation (une dizaine) avec contrôle dans les journaux : chaque `created` doit être suivi d'un `released`. Pour l'instant, seule une recréation unique est tracée (étape 5a).
+- La destruction réelle de l'activité, qui libère le moteur (`onDetachedFromEngine`) : elle ne se produit ni avec le bouton retour ni avec l'Accueil sur Android 17.

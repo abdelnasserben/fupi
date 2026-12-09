@@ -3,6 +3,7 @@ package com.imaratech.fupi.engine
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -40,6 +41,15 @@ internal class PreviewController(
     fun play() = requireSession().player.play()
 
     fun pause() = requireSession().player.pause()
+
+    /** Pauses the preview if it plays or is about to. No effect without a preview. */
+    fun pauseIfPlaying() {
+        val current = session ?: return
+        if (current.player.playWhenReady) {
+            current.player.pause()
+            Log.i(TAG, "Preview ${current.textureId} paused: app no longer visible")
+        }
+    }
 
     /** Seeks within the whole composition. Positions past the end are clamped to the end. */
     fun seekTo(positionMs: Long) {
@@ -85,6 +95,7 @@ internal class PreviewController(
                 release()
                 throw e
             }
+            Log.i(TAG, "Preview $textureId created at ${outputSize.width}x${outputSize.height}")
         }
 
         fun release() {
@@ -93,12 +104,19 @@ internal class PreviewController(
             player.release()
             producer.setCallback(null)
             producer.release()
+            Log.i(TAG, "Preview $textureId released")
         }
 
-        // Flutter may destroy the surface while the app is in background and recreate it later.
-        override fun onSurfaceAvailable() = player.setVideoSurface(producer.surface, outputSize)
+        // Flutter may destroy the surface under memory pressure and recreate it later.
+        override fun onSurfaceAvailable() {
+            Log.i(TAG, "Preview $textureId surface available")
+            player.setVideoSurface(producer.surface, outputSize)
+        }
 
-        override fun onSurfaceCleanup() = player.clearVideoSurface()
+        override fun onSurfaceCleanup() {
+            Log.i(TAG, "Preview $textureId surface cleanup")
+            player.clearVideoSurface()
+        }
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.containsAny(
@@ -159,6 +177,7 @@ internal class PreviewController(
     }
 
     private companion object {
+        const val TAG = "FupiEngine"
         const val POSITION_INTERVAL_MS = 200L
     }
 }

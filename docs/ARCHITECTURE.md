@@ -110,6 +110,7 @@ Précisions :
   - En P0, Flutter transmet la taille affichée du premier clip (`MediaInfo.width` et `height`). En P1, elle viendra du format du projet.
   - Flutter affiche la texture avec le rapport `width / height`.
   - La première transition d'état peut être émise pendant la création, donc avant que Flutter connaisse le `textureId`. Le côté Dart doit conserver les événements reçus pendant l'appel.
+- **Arrière-plan** : le moteur met la prévisualisation en pause dès que l'application n'est plus visible (Accueil, verrouillage, bouton retour qui renvoie la tâche en arrière-plan). L'événement `preview.state` habituel (`isPlaying: false`) est alors émis, et la lecture ne reprend pas automatiquement au retour. Sur Android, ce déclencheur est `onActivityStopped`, si bien qu'en multi-fenêtre la lecture continue tant que l'application reste visible.
 - **`previewSeekTo`** prend une position dans la composition entière, pas dans un clip. Une position au-delà de la durée est ramenée à la fin.
 - **`exportStart`** produit un MP4 en H.264 et AAC, à la résolution de la source (réglage par défaut de Transformer). Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.
 
