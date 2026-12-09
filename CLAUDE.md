@@ -67,6 +67,7 @@ Règles structurantes :
 ## Conventions de code
 
 - Dart : respecter `analysis_options.yaml`, typage explicite, pas de `dynamic` sans raison, widgets petits et sans logique métier.
+- UI : importer `package:material_ui/material_ui.dart` (paquet officiel séparé du SDK depuis Flutter 3.47), jamais `package:flutter/material.dart`. Les connaissances de l'assistant peuvent être antérieures à ce changement.
 - Kotlin : code idiomatique, aucune logique d'UI dans le moteur, libération systématique des ressources (annulation du Transformer, suppression des fichiers temporaires).
 - Tests automatisés pour la logique critique : contrat des canaux, gestion des erreurs, logique d'export.
 - Prévois l'internationalisation (anglais et français prioritaires) : à partir de P1, aucune chaîne visible par l'utilisateur en dur dans les widgets.
