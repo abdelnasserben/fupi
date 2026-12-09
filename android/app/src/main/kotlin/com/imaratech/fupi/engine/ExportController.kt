@@ -51,6 +51,17 @@ internal class ExportController(
         return exportId
     }
 
+    /**
+     * Cancels the export [exportId], deletes its partial file, then emits `export.cancelled`.
+     * No effect if this export is not running, for instance because it already ended.
+     */
+    fun cancel(exportId: String) {
+        val current = session?.takeIf { it.exportId == exportId } ?: return
+        session = null
+        current.abort()
+        events.emit("export.cancelled", mapOf("exportId" to exportId))
+    }
+
     /** Cancels the running export, if any, and deletes its partial file. Emits no event. */
     fun release() {
         session?.abort()
@@ -87,7 +98,7 @@ internal class ExportController(
             handler.removeCallbacks(progressTicker)
             transformer.cancel()
             deleteOutput()
-            Log.i(TAG, "Export $exportId aborted")
+            Log.i(TAG, "Export $exportId cancelled, partial file exists: ${output.exists()}")
         }
 
         override fun onCompleted(composition: Composition, exportResult: ExportResult) {

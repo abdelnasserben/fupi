@@ -27,6 +27,9 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 | 2026-12-09 | 6 | Export de deux clips (portrait 3 s, puis paysage 3 s) en 1080x1920 | OK : progression affichée, export de 6 025 ms (6 994 238 octets) en ~2,1 s, aucune erreur | Utilisateur, journaux adb |
 | 2026-12-09 | 6 | Lecture du MP4 exporté sur PC (`adb exec-out run-as … cat`) | OK : vertical, ~6 s, clip paysage ajusté avec bandes noires, son sur les deux clips, conforme à la prévisualisation | Utilisateur |
 
+| 2026-12-09 | 7 | Annulation d'un export de deux vidéos entières (~26,9 s) en cours | OK : « Export cancelled », aucun fichier partiel (`run-as ls`, trace `partial file exists: false`) | Utilisateur, journaux adb |
+| 2026-12-09 | 7 | Nouvel export complet de la même composition après l'annulation | OK : 30 735 048 octets en ~6 s (~9,1 Mbit/s, ~0,14 bit/pixel), seul fichier présent | Utilisateur, journaux adb |
+
 **Décision de fin d'étape 5 :** on garde `CompositionPlayer`. Il fonctionne dans tous les essais, et la solution de repli (un `ExoPlayer` par clip) n'est pas nécessaire.
 
 ## Constats à suivre
@@ -36,6 +39,8 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 - **Durée exportée.** L'export dure 6 025 ms pour une composition de 6 000 ms. L'écart (25 ms, de l'ordre d'une image ou d'une trame audio) est à mesurer plus finement à l'étape 8.
 - **Avertissement Flutter au lancement.** Flutter 3.50 signale `Intent verification failed … This intent will be IGNORED in release builds` pour l'intent du launcher. Le démarrage en release reste à vérifier sur l'appareil (étape 9).
 - **Journaux.** Les erreurs récurrentes `Failed to query component interface for required system resources` viennent des codecs du système (Codec2) et n'affectent pas la lecture. `ConsumerBase is abandoned` apparaît quand une texture est libérée lors de la recréation d'une prévisualisation, ce qui est attendu.
+
+- **Données effacées à chaque installation.** `flutter install` désinstalle d'abord l'ancienne version, ce qui efface `files/exports`. Il faut récupérer un export avant de réinstaller.
 
 ## Non testé
 

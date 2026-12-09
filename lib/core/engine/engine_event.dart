@@ -76,6 +76,8 @@ sealed class EngineEvent {
           sizeBytes: sizeBytes,
           durationMs: durationMs,
         ),
+      {'type': 'export.cancelled', 'exportId': final String exportId} =>
+        ExportCancelledEvent(exportId: exportId),
       {
         'type': 'export.failed',
         'exportId': final String exportId,
@@ -157,6 +159,11 @@ class ExportCompletedEvent extends ExportEvent {
   final String path;
   final int sizeBytes;
   final int durationMs;
+}
+
+/// The export was cancelled. Its partial file is already deleted.
+class ExportCancelledEvent extends ExportEvent {
+  const ExportCancelledEvent({required super.exportId});
 }
 
 /// The export failed. Its partial file is already deleted.

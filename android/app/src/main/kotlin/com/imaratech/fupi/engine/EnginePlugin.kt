@@ -101,6 +101,10 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                     result.success(null)
                 }
                 "exportStart" -> result.success(exportStart(call))
+                "exportCancel" -> {
+                    exportCancel(call)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
@@ -160,6 +164,12 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         val controller = export
             ?: throw EngineException(EngineErrorCode.INTERNAL, "Engine is not attached")
         return mapOf("exportId" to controller.start(spec, width, height))
+    }
+
+    private fun exportCancel(call: MethodCall) {
+        val exportId = (call.argumentMap()["exportId"] as? String)?.takeIf { it.isNotEmpty() }
+            ?: invalidArgument("exportId must be a non-empty string")
+        export?.cancel(exportId)
     }
 
     /** Reads the `width` and `height` output frame size shared by preview and export. */

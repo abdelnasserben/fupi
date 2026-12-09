@@ -24,12 +24,16 @@ class ExportLabController extends ChangeNotifier {
   String? _exportId;
   int? _percent;
   ExportCompletedEvent? _result;
+  bool _wasCancelled = false;
   EngineError? _error;
 
   /// Whether an export is starting or running.
   bool get isRunning => _isStarting || _exportId != null;
   int? get percent => _percent;
   ExportCompletedEvent? get result => _result;
+
+  /// Whether the last export ended with a cancellation.
+  bool get wasCancelled => _wasCancelled;
   EngineError? get error => _error;
 
   Future<void> start(
@@ -40,6 +44,7 @@ class ExportLabController extends ChangeNotifier {
     _isStarting = true;
     _percent = null;
     _result = null;
+    _wasCancelled = false;
     _error = null;
     _notify();
     try {
@@ -59,6 +64,20 @@ class ExportLabController extends ChangeNotifier {
     } finally {
       _earlyEvents.clear();
       _isStarting = false;
+      _notify();
+    }
+  }
+
+  /// Requests cancellation of the running export, if any.
+  Future<void> cancel() async {
+    final String? exportId = _exportId;
+    if (exportId == null) {
+      return;
+    }
+    try {
+      await _engine.exportCancel(exportId);
+    } on EngineError catch (error) {
+      _error = error;
       _notify();
     }
   }
@@ -93,6 +112,9 @@ class ExportLabController extends ChangeNotifier {
         _exportId = null;
         _percent = 100;
         _result = event;
+      case ExportCancelledEvent():
+        _exportId = null;
+        _wasCancelled = true;
       case ExportFailedEvent():
         _exportId = null;
         _error = event.error;

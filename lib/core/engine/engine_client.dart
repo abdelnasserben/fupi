@@ -115,6 +115,13 @@ class EngineClient {
     );
   }
 
+  /// Cancels the export [exportId]. No effect if it already ended.
+  ///
+  /// [ExportCancelledEvent] follows once the partial file is deleted.
+  Future<void> exportCancel(String exportId) async {
+    await _invoke('exportCancel', <String, Object?>{'exportId': exportId});
+  }
+
   Future<Object?> _invoke(String method, [Object? arguments]) async {
     try {
       return await _methodChannel.invokeMethod<Object?>(method, arguments);

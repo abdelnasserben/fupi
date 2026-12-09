@@ -132,6 +132,33 @@ void main() {
     controller.dispose();
   });
 
+  test('cancel sends the export id and tracks the cancellation', () async {
+    final ExportLabController controller = await startedController();
+
+    await controller.cancel();
+    await emit(<String, Object?>{
+      'type': 'export.cancelled',
+      'exportId': 'export-1',
+    });
+
+    expect(calls.last.method, 'exportCancel');
+    expect(calls.last.arguments, <String, Object?>{'exportId': 'export-1'});
+    expect(controller.isRunning, isFalse);
+    expect(controller.wasCancelled, isTrue);
+    expect(controller.result, isNull);
+    controller.dispose();
+  });
+
+  test('cancel does nothing without a running export', () async {
+    final ExportLabController controller = ExportLabController(EngineClient());
+    await pumpEventQueue();
+
+    await controller.cancel();
+
+    expect(calls, isEmpty);
+    controller.dispose();
+  });
+
   test('exposes a refused start', () async {
     messenger.setMockMethodCallHandler(methodChannel, (MethodCall call) async {
       throw PlatformException(code: 'busy', message: 'Export running');

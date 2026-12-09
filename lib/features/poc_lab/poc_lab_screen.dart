@@ -250,6 +250,15 @@ class _PreviewCardState extends State<_PreviewCard> {
     _clipFrom(widget.second ?? widget.first, maxLengthMs: _twoClipsLengthMs),
   ]);
 
+  /// Both whole videos, long enough to cancel their export by hand.
+  Future<void> _openFullVideos() => _open(<ClipSpec>[
+    for (final MediaInfo media in <MediaInfo>[
+      widget.first,
+      widget.second ?? widget.first,
+    ])
+      ClipSpec.trimmed(media, startMs: 0, endMs: media.durationMs),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final String? description = _description;
@@ -277,6 +286,10 @@ class _PreviewCardState extends State<_PreviewCard> {
                     FilledButton(
                       onPressed: preview.isOpening ? null : _openTwoClips,
                       child: const Text('Preview 2 clips'),
+                    ),
+                    FilledButton(
+                      onPressed: preview.isOpening ? null : _openFullVideos,
+                      child: const Text('Preview full videos'),
                     ),
                   ],
                 ),
@@ -393,6 +406,14 @@ class _ExportCard extends StatelessWidget {
                   Text(
                     percent == null ? 'Exporting...' : 'Exporting $percent%',
                   ),
+                  TextButton(
+                    onPressed: controller.cancel,
+                    child: const Text('Cancel'),
+                  ),
+                ],
+                if (controller.wasCancelled) ...<Widget>[
+                  const SizedBox(height: 8),
+                  const Text('Export cancelled'),
                 ],
                 if (result != null) ...<Widget>[
                   const SizedBox(height: 8),

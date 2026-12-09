@@ -104,6 +104,13 @@ void main() {
     );
     expect(
       EngineEvent.tryParse(<Object?, Object?>{
+        'type': 'export.cancelled',
+        'exportId': 'e1',
+      }),
+      isA<ExportCancelledEvent>(),
+    );
+    expect(
+      EngineEvent.tryParse(<Object?, Object?>{
         'type': 'export.failed',
         'exportId': 'e1',
         'code': 'export_failed',
