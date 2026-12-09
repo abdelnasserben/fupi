@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fupi/core/engine/composition_spec.dart';
 import 'package:fupi/core/engine/engine_client.dart';
 import 'package:fupi/core/engine/engine_error.dart';
+import 'package:fupi/core/engine/engine_event.dart';
 import 'package:fupi/core/engine/engine_info.dart';
 import 'package:fupi/core/engine/media_info.dart';
 
@@ -131,6 +133,95 @@ void main() {
         EngineClient().pickVideo(),
         throwsA(isEngineError(EngineErrorCode.internal)),
       );
+    });
+  });
+
+  group('preview commands', () {
+    test('send the documented method names and arguments', () async {
+      final List<MethodCall> calls = <MethodCall>[];
+      mockEngine((MethodCall call) async {
+        calls.add(call);
+        return null;
+      });
+      final EngineClient client = EngineClient();
+
+      await client.previewPlay();
+      await client.previewPause();
+      await client.previewSeekTo(1500);
+      await client.previewDispose();
+
+      expect(calls.map((MethodCall call) => call.method), <String>[
+        'previewPlay',
+        'previewPause',
+        'previewSeekTo',
+        'previewDispose',
+      ]);
+      expect(calls[2].arguments, <String, Object?>{'positionMs': 1500});
+    });
+
+    test('previewCreate rejects a malformed result', () async {
+      mockEngine((MethodCall call) async => <String, Object?>{'id': 7});
+
+      await expectLater(
+        EngineClient().previewCreate(
+          CompositionSpec(<ClipSpec>[
+            ClipSpec.trimmed(
+              const MediaInfo(
+                uri: 'content://media/video/1',
+                durationMs: 1000,
+                width: 1080,
+                height: 1920,
+              ),
+              startMs: 0,
+              endMs: 1000,
+            ),
+          ]),
+          width: 1080,
+          height: 1920,
+        ),
+        throwsA(isEngineError(EngineErrorCode.internal)),
+      );
+    });
+
+    test('previewPlay converts invalid_state', () async {
+      mockEngine((MethodCall call) async {
+        throw PlatformException(code: 'invalid_state', message: 'No preview');
+      });
+
+      await expectLater(
+        EngineClient().previewPlay(),
+        throwsA(isEngineError(EngineErrorCode.invalidState)),
+      );
+    });
+  });
+
+  group('events', () {
+    const EventChannel eventChannel = EventChannel(
+      EngineClient.eventChannelName,
+    );
+
+    tearDown(() => messenger.setMockStreamHandler(eventChannel, null));
+
+    test('parses known events and skips malformed ones', () async {
+      messenger.setMockStreamHandler(
+        eventChannel,
+        MockStreamHandler.inline(
+          onListen: (Object? arguments, MockStreamHandlerEventSink sink) {
+            sink.success(<String, Object?>{'type': 'future.event'});
+            sink.success(<String, Object?>{
+              'type': 'preview.position',
+              'textureId': 7,
+              'positionMs': 1200,
+            });
+            sink.endOfStream();
+          },
+        ),
+      );
+
+      final List<EngineEvent> events = await EngineClient().events.toList();
+
+      expect(events, hasLength(1));
+      expect(events.single, isA<PreviewPositionEvent>());
     });
   });
 }

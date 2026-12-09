@@ -34,17 +34,28 @@ class EngineError implements Exception {
   const EngineError(this.code, this.message, {this.details});
 
   /// Converts a [PlatformException] raised by the engine.
+  factory EngineError.fromPlatformException(PlatformException exception) =>
+      EngineError.fromWire(
+        exception.code,
+        exception.message,
+        exception.details,
+      );
+
+  /// Builds an error from the `code`, `message` and `details` channel fields.
   ///
   /// An unknown code, for instance from a newer engine, becomes
   /// [EngineErrorCode.internal] and the original code is kept in [message].
-  factory EngineError.fromPlatformException(PlatformException exception) {
-    final EngineErrorCode? code = EngineErrorCode.tryParse(exception.code);
-    final String message = exception.message ?? 'No message';
-    final Object? details = exception.details;
+  factory EngineError.fromWire(
+    String wireCode,
+    String? wireMessage,
+    Object? details,
+  ) {
+    final EngineErrorCode? code = EngineErrorCode.tryParse(wireCode);
+    final String message = wireMessage ?? 'No message';
     return EngineError(
       code ?? EngineErrorCode.internal,
       code == null
-          ? 'Unknown engine error code "${exception.code}": $message'
+          ? 'Unknown engine error code "$wireCode": $message'
           : message,
       details: details is Map<Object?, Object?>
           ? <String, Object?>{

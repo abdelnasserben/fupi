@@ -10,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.ExecutorService
@@ -19,21 +20,33 @@ import java.util.concurrent.Executors
 class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val videoPicker = VideoPicker()
+    private val events = EngineEvents()
     private var methodChannel: MethodChannel? = null
+    private var eventChannel: EventChannel? = null
     private var mediaInfoReader: MediaInfoReader? = null
     private var backgroundExecutor: ExecutorService? = null
+    private var preview: PreviewController? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         mediaInfoReader = MediaInfoReader(binding.applicationContext)
         backgroundExecutor = Executors.newSingleThreadExecutor()
+        preview = PreviewController(binding.applicationContext, binding.textureRegistry, events)
         methodChannel = MethodChannel(binding.binaryMessenger, METHOD_CHANNEL).also {
             it.setMethodCallHandler(this)
+        }
+        eventChannel = EventChannel(binding.binaryMessenger, EVENT_CHANNEL).also {
+            it.setStreamHandler(events)
         }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         methodChannel?.setMethodCallHandler(null)
         methodChannel = null
+        preview?.dispose()
+        preview = null
+        events.close()
+        eventChannel?.setStreamHandler(null)
+        eventChannel = null
         backgroundExecutor?.shutdownNow()
         backgroundExecutor = null
         mediaInfoReader = null
@@ -53,6 +66,23 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
             when (call.method) {
                 "getEngineInfo" -> result.success(engineInfo())
                 "pickVideo" -> pickVideo(result)
+                "previewCreate" -> result.success(previewCreate(call))
+                "previewPlay" -> {
+                    requirePreview().play()
+                    result.success(null)
+                }
+                "previewPause" -> {
+                    requirePreview().pause()
+                    result.success(null)
+                }
+                "previewSeekTo" -> {
+                    previewSeekTo(call)
+                    result.success(null)
+                }
+                "previewDispose" -> {
+                    preview?.dispose()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
@@ -95,6 +125,26 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         }
     }
 
+    private fun requirePreview(): PreviewController =
+        preview ?: throw EngineException(EngineErrorCode.INTERNAL, "Engine is not attached")
+
+    private fun previewCreate(call: MethodCall): Map<String, Any?> {
+        val arguments = call.argumentMap()
+        val spec = CompositionSpec.fromArgument(arguments["composition"])
+        val width = arguments.readLong("width")
+        val height = arguments.readLong("height")
+        if (width !in 1..MAX_OUTPUT_DIMENSION || height !in 1..MAX_OUTPUT_DIMENSION) {
+            invalidArgument("width and height must be between 1 and $MAX_OUTPUT_DIMENSION")
+        }
+        return mapOf("textureId" to requirePreview().create(spec, width.toInt(), height.toInt()))
+    }
+
+    private fun previewSeekTo(call: MethodCall) {
+        val positionMs = call.argumentMap().readLong("positionMs")
+        if (positionMs < 0) invalidArgument("positionMs must be >= 0")
+        requirePreview().seekTo(positionMs)
+    }
+
     /** Reports [e] to Dart, as a structured code when it is an [EngineException]. */
     private fun MethodChannel.Result.engineError(method: String, e: Exception) {
         if (e is EngineException) {
@@ -109,6 +159,10 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
     private companion object {
         const val TAG = "FupiEngine"
         const val METHOD_CHANNEL = "com.imaratech.fupi/engine"
+        const val EVENT_CHANNEL = "com.imaratech.fupi/engine/events"
         const val CONTRACT_VERSION = 1
+
+        /** Upper bound guarding against absurd surface sizes; covers 4K in both orientations. */
+        const val MAX_OUTPUT_DIMENSION = 4096L
     }
 }

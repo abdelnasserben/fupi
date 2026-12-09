@@ -39,15 +39,6 @@ internal data class CompositionSpec(val clips: List<ClipSpec>) {
             return ClipSpec(uri, mediaDurationMs, startMs, endMs)
         }
 
-        /** Dart integers arrive as Int or Long depending on their magnitude. */
-        private fun Map<*, *>.readLong(key: String, field: String): Long =
-            when (val value = this[key]) {
-                is Int -> value.toLong()
-                is Long -> value
-                else -> invalid("$field.$key must be an integer")
-            }
-
-        private fun invalid(message: String): Nothing =
-            throw EngineException(EngineErrorCode.INVALID_ARGUMENT, message)
+        private fun invalid(message: String): Nothing = invalidArgument(message)
     }
 }

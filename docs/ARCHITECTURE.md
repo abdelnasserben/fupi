@@ -92,7 +92,7 @@ Les erreurs passent par deux chemins :
 |---|---|---|---|
 | `getEngineInfo` | aucun | `{contractVersion: int, platform: "android", osVersion: String, mediaFramework: "media3", mediaFrameworkVersion: String}` | `internal` |
 | `pickVideo` | aucun | `MediaInfo`, ou `null` si l'utilisateur annule | `busy`, `no_activity`, `media_unreadable`, `internal` |
-| `previewCreate` | `{composition: CompositionSpec}` | `{textureId: int}` | `invalid_argument`, `busy`, `internal` |
+| `previewCreate` | `{composition: CompositionSpec, width: int, height: int}` | `{textureId: int}` | `invalid_argument`, `busy`, `internal` |
 | `previewPlay` | aucun | `null` | `invalid_state` |
 | `previewPause` | aucun | `null` | `invalid_state` |
 | `previewSeekTo` | `{positionMs: int}` | `null` | `invalid_argument`, `invalid_state` |
@@ -105,7 +105,11 @@ Précisions :
 - **`pickVideo`** ouvre le sélecteur système de médias, limité aux vidéos. Il ne demande aucune permission d'exécution. Les métadonnées sont lues avant de répondre : une vidéo illisible renvoie `media_unreadable` et non un `MediaInfo` incomplet.
   - Sur Android, le moteur utilise le sélecteur photo système (`MediaStore.ACTION_PICK_IMAGES`) quand il est disponible, c'est-à-dire sous API 33 et plus, ou sous API 30 à 32 avec l'extension SDK R version 2 ou plus. Sinon, il utilise le sélecteur de documents (`ACTION_OPEN_DOCUMENT`).
   - Les métadonnées sont lues avec `MediaMetadataRetriever`, hors du thread principal.
-- **`previewCreate`** crée la texture et le lecteur, puis prépare la composition. Le lecteur est en pause. La taille de la vidéo et la durée totale arrivent ensuite dans l'événement `preview.state`.
+- **`previewCreate`** crée la texture et le lecteur, puis prépare la composition. Le lecteur est en pause, et la durée totale arrive ensuite dans l'événement `preview.state`.
+  - `width` et `height` (de 1 à 4096) fixent la taille en pixels de l'image de sortie. Ils sont obligatoires parce que, dans Media3 1.11.1, `CompositionPlayer.setVideoSurface` exige la taille de sortie dès la connexion à la `Surface`.
+  - En P0, Flutter transmet la taille affichée du premier clip (`MediaInfo.width` et `height`). En P1, elle viendra du format du projet.
+  - Flutter affiche la texture avec le rapport `width / height`.
+  - La première transition d'état peut être émise pendant la création, donc avant que Flutter connaisse le `textureId`. Le côté Dart doit conserver les événements reçus pendant l'appel.
 - **`previewSeekTo`** prend une position dans la composition entière, pas dans un clip. Une position au-delà de la durée est ramenée à la fin.
 - **`exportStart`** produit un MP4 en H.264 et AAC, à la résolution de la source (réglage par défaut de Transformer). Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.
 
@@ -119,7 +123,7 @@ Chaque événement est une `Map` qui contient au moins `type: String`.
 
 | `type` | Champs | Émis quand |
 |---|---|---|
-| `preview.state` | `textureId`, `state` (`"buffering"`, `"ready"`, `"ended"`), `isPlaying: bool`, `durationMs: int?`, `videoWidth: int?`, `videoHeight: int?` | À chaque changement d'état du lecteur ou de taille vidéo |
+| `preview.state` | `textureId`, `state` (`"idle"`, `"buffering"`, `"ready"`, `"ended"`), `isPlaying: bool`, `durationMs: int?` | À chaque changement d'état du lecteur, de lecture/pause ou de durée connue |
 | `preview.position` | `textureId`, `positionMs: int` | Toutes les 200 ms environ pendant la lecture, et après chaque déplacement |
 | `preview.failed` | `textureId`, `code`, `message`, `details?` | Erreur de lecture. Le lecteur est alors inutilisable : Flutter appelle `previewDispose`. |
 
@@ -178,7 +182,12 @@ Le code Media3 d'origine est toujours transmis dans `details` (`nativeErrorCode`
 | Dart | `lib/core/engine/` | Seul point d'accès aux canaux : appels typés, flux d'événements typé, conversion des `PlatformException` en `EngineError` |
 | Dart | `lib/features/poc_lab/` | Écran de test interne à P0. Il n'appelle que `lib/core/engine/` et sera supprimé ou remplacé en P1. |
 
-La prévisualisation passe par une texture Flutter de type `SurfaceProducer`, dont la `Surface` sert de sortie vidéo au `CompositionPlayer`. La façon de gérer la perte et la recréation de cette `Surface` (mise en arrière-plan) sera vérifiée sur l'API du SDK Flutter installé à l'étape 5a, puis précisée ici.
+La prévisualisation passe par une texture Flutter de type `SurfaceProducer` (`TextureRegistry.createSurfaceProducer()`), dont la `Surface` sert de sortie vidéo au `CompositionPlayer`. Flutter peut détruire cette `Surface` quand l'application passe en arrière-plan et la recréer au retour. Le moteur suit les callbacks de Flutter 3.50 :
+
+- `onSurfaceCleanup` : `CompositionPlayer.clearVideoSurface()` ;
+- `onSurfaceAvailable` : nouvel appel à `setVideoSurface` avec la nouvelle `Surface` et la même taille.
+
+Les callbacks `onSurfaceCreated` et `onSurfaceDestroyed` sont dépréciés et ne sont pas utilisés. Le bon comportement en arrière-plan reste à vérifier sur l'appareil à l'étape 5c.
 
 ---
 
