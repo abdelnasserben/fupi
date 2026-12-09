@@ -23,8 +23,8 @@ Une case n'est cochée qu'avec une preuve : sortie de commande, tests passés ou
 - [x] Décisions de début de P0 consignées en ADR : [0001](decisions/0001-android-package-name.md) (package), [0002](decisions/0002-min-sdk.md) (`minSdk`), [0003](decisions/0003-media3-version.md) (Media3).
 - [ ] Compilation debug et release réussies.
 - [ ] Fonctionnement vérifié sur au moins un appareil Android physique.
-- [ ] La prévisualisation de deux clips découpés est fluide et fidèle.
-- [ ] Le fichier exporté est lisible et correspond à la prévisualisation.
+- [x] La prévisualisation de deux clips découpés est fluide et fidèle (étapes 5b et 6 du [rapport de test](testing/p0-device-report.md)).
+- [x] Le fichier exporté est lisible et correspond à la prévisualisation (étape 6 du [rapport de test](testing/p0-device-report.md)).
 - [ ] La progression remonte correctement, l'annulation fonctionne et ne laisse pas de fichier partiel.
 - [ ] Les erreurs courantes (fichier illisible, espace insuffisant, format non supporté) sont signalées proprement.
 
