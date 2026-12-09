@@ -52,6 +52,7 @@ val media3Version = "1.11.1"
 
 dependencies {
     implementation("androidx.media3:media3-common:$media3Version")
+    implementation("androidx.media3:media3-transformer:$media3Version")
 
     testImplementation("junit:junit:4.13.2")
 }

@@ -48,20 +48,30 @@ Description sérialisée d'une composition. Flutter la construit, le moteur la t
 ```json
 {
   "clips": [
-    { "uri": "content://...", "startMs": 1000, "endMs": 4000 },
-    { "uri": "content://...", "startMs": 0,    "endMs": 2500 }
+    { "uri": "content://...", "mediaDurationMs": 15000, "startMs": 1000, "endMs": 4000 },
+    { "uri": "content://...", "mediaDurationMs": 8000,  "startMs": 0,    "endMs": 2500 }
   ]
 }
 ```
 
-Les clips sont lus à la suite, dans l'ordre de la liste, et chacun garde sa piste audio. Le moteur valide la description et la refuse avec `invalid_argument` dans ces cas :
+| Champ du clip | Type | Description |
+|---|---|---|
+| `uri` | `String` | URI `content://` du média, issue de `MediaInfo.uri` |
+| `mediaDurationMs` | `int` | Durée complète du média source, issue de `MediaInfo.durationMs` |
+| `startMs` | `int` | Début du clip dans le média (inclus) |
+| `endMs` | `int` | Fin du clip dans le média |
 
-- `clips` est absent ou vide ;
+Les clips sont lus à la suite, dans l'ordre de la liste, et chacun garde sa piste audio. Le moteur valide la description et la refuse avec `invalid_argument` (le message nomme le premier champ fautif, par exemple `clips[1].endMs`) dans ces cas :
+
+- `clips` est absent, n'est pas une liste ou est vide ;
 - `uri` est absent ou vide ;
+- un champ numérique est absent ou n'est pas un entier ;
+- `mediaDurationMs <= 0` ;
 - `startMs < 0` ;
-- `endMs <= startMs`.
+- `endMs <= startMs` ;
+- `endMs > mediaDurationMs`.
 
-Le moteur ne vérifie pas `endMs` par rapport à la durée du média, ce qui l'obligerait à relire chaque fichier. C'est Flutter qui garantit `endMs <= MediaInfo.durationMs`.
+Pourquoi `mediaDurationMs` est obligatoire : dans Media3 1.11.1, `CompositionPlayer` calcule la durée de chaque clip à partir de la durée du média source (`EditedMediaItem.setDurationUs`), et échoue si elle n'est pas renseignée. Le moteur ne relit pas les fichiers pour l'obtenir : Flutter la connaît déjà grâce à `pickVideo`.
 
 P0 ne prévoit ni vitesse, ni recadrage, ni texte, ni audio additionnel. Ces champs s'ajouteront en P1 avec une nouvelle version du contrat.
 
