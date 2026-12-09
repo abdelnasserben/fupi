@@ -6,13 +6,12 @@ Le cahier des charges complet se trouve dans `docs/CONTEXT.md`. Lis-le avant tou
 
 ## Phase actuelle
 
-**P0 : Proof of Concept technique (prototype interne, jamais publié).**
+**P0 terminée le 2026-12-09. P1 n'a pas démarré.**
 
-Périmètre : sélectionner une vidéo, transmettre son URI au moteur Kotlin, prévisualiser dans Flutter une composition simple (deux clips découpés) via `Texture` et Media3 `CompositionPlayer`, exporter cette composition en MP4 avec Media3 Transformer, remonter la progression vers Flutter, permettre l'annulation, gérer les erreurs courantes.
+P0 a validé la chaîne complète sur un appareil physique : sélection d'une vidéo, prévisualisation de deux clips découpés dans un widget `Texture` avec Media3 `CompositionPlayer`, export MP4 avec Media3 Transformer, progression, annulation et erreurs courantes. Les preuves sont dans `docs/testing/p0-device-report.md`, et les points reportés dans `docs/ROADMAP.md`. Le code de P0 (moteur `engine/`, `lib/core/engine/`) est la base de P1. L'écran `lib/features/poc_lab/` est jetable.
 
-Avant d'écrire du code P0, vérifie dans `docs/decisions/` que le nom du package, le `minSdk` et la version de Media3 sont tranchés. Sinon, demande-moi de les fixer (recommandations dans `docs/CONTEXT.md`, section 4).
-
-- N'implémente aucune fonctionnalité des phases P1 et suivantes sans demande explicite.
+- Ne démarre pas P1 et n'implémente aucune de ses fonctionnalités sans demande explicite.
+- Au démarrage de P1 : relis `docs/CONTEXT.md` (sections 4 et 5), fais trancher les décisions « avant P1 » (accès durable aux médias, schéma JSON du projet), puis mets à jour cette section.
 - La feuille de route complète est dans `docs/ROADMAP.md`. Cette section doit être mise à jour à chaque changement de phase.
 
 ## Environnement

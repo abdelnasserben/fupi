@@ -35,6 +35,8 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 | 2026-12-09 | 7 | Vidéo supprimée après sélection, puis prévisualisation de deux clips | OK : `preview.failed` en `media_unreadable` au second clip (`FileNotFoundException` sur l'URI du sélecteur) | Utilisateur, journaux adb |
 | 2026-12-09 | 7 | Même composition exportée | OK : `export.failed` en `media_unreadable`, aucun fichier partiel | Utilisateur, journaux adb, `run-as ls` |
 
+| 2026-12-09 | 9 | Build release installé et lancé depuis l'icône : infos du moteur, deux clips prévisualisés, export complet | OK, sans avertissement d'intent ni plantage | Utilisateur, journaux adb |
+
 **Décision de fin d'étape 5 :** on garde `CompositionPlayer`. Il fonctionne dans tous les essais, et la solution de repli (un `ExoPlayer` par clip) n'est pas nécessaire.
 
 ## Constats à suivre
@@ -42,7 +44,7 @@ Résultats des essais manuels de P0, étape par étape. Ils servent de preuve po
 - **Position finale.** En fin de lecture, `CompositionPlayer` signale une position légèrement supérieure à la durée (6 042 ms pour 6 000 ms). C'est sans effet sur l'écran de test, mais il faudra en tenir compte dans l'interface de P1.
 - **Bandes de remplissage.** Dans la texture de prévisualisation, elles sont transparentes. L'écran de test affiche un fond noir derrière la texture, et le fichier exporté contient bien des bandes noires (vérifié à l'étape 6). L'interface de P1 devra garder ce fond noir.
 - **Durée exportée.** L'export dure 6 025 ms pour une composition de 6 000 ms. L'écart de 25 ms est inférieur à une image à 30 im/s, et vient probablement de l'alignement de fin des trames audio AAC. Il est jugé acceptable pour P0 et n'a pas été mesuré plus finement. À revoir en P1 si l'interface affiche des durées exactes.
-- **Avertissement Flutter au lancement.** Flutter 3.50 signale `Intent verification failed … This intent will be IGNORED in release builds` pour l'intent du launcher. Le démarrage en release reste à vérifier sur l'appareil (étape 9).
+- **Avertissement Flutter au lancement.** En debug, Flutter 3.50 signale `Intent verification failed … This intent will be IGNORED in release builds` pour l'intent du launcher. En release, l'application démarre normalement depuis son icône et l'avertissement n'apparaît pas (étape 9). Il faudra le réexaminer en P1 si l'application reçoit des intents porteurs de données (partage, liens).
 - **Journaux.** Les erreurs récurrentes `Failed to query component interface for required system resources` viennent des codecs du système (Codec2) et n'affectent pas la lecture. `ConsumerBase is abandoned` apparaît quand une texture est libérée lors de la recréation d'une prévisualisation, ce qui est attendu.
 
 - **Données effacées à chaque installation.** `flutter install` désinstalle d'abord l'ancienne version, ce qui efface `files/exports`. Il faut récupérer un export avant de réinstaller.
