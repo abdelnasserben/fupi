@@ -1,0 +1,175 @@
+# Architecture Fupi
+
+> Contrat technique entre Flutter et le moteur natif. Toute modification de ce contrat met à jour, dans le même changement, le côté Dart, le côté Kotlin et ce document. Le cadre général est dans `docs/CONTEXT.md`, section 3.
+
+**Version du contrat : 1** (P0). Le moteur la renvoie dans `getEngineInfo`. Elle augmente à chaque changement incompatible.
+
+---
+
+## 1. Canaux
+
+| Canal | Type | Rôle |
+|---|---|---|
+| `com.imaratech.fupi/engine` | `MethodChannel` | Commandes de Flutter vers le moteur |
+| `com.imaratech.fupi/engine/events` | `EventChannel` | Événements du moteur vers Flutter : progression, changements d'état, erreurs asynchrones |
+
+Les deux canaux utilisent le codec standard (`StandardMethodCodec`). Il n'existe qu'un seul flux d'événements. Chaque événement porte un champ `type` qui permet de l'aiguiller côté Dart, et les événements arrivent dans l'ordre où le moteur les émet.
+
+Ce contrat ne dépend d'aucun détail propre à Android. Le futur moteur iOS (P5) l'implémentera tel quel.
+
+### 1.1. Règles communes
+
+- **Types** : les objets sont des `Map<String, Object?>` à clés `String`. Les durées et positions sont des entiers en **millisecondes**, avec le suffixe `Ms`. Côté Kotlin, un entier peut arriver en `Int` ou en `Long` selon sa valeur : il est toujours lu via `(value as Number).toLong()`.
+- **Threads** : les appels de méthode arrivent sur le thread principal. `CompositionPlayer` et `Transformer` sont créés et utilisés sur ce même thread, et les événements sont émis depuis lui.
+- **Abonnement** : Flutter s'abonne au flux d'événements au démarrage, avant toute commande. Un événement émis alors que personne n'écoute est perdu. Le contrat 1 ne permet pas de redemander l'état au moteur.
+- **Opérations exclusives** : P0 autorise une seule sélection de média, une seule prévisualisation et un seul export à la fois. Une seconde demande est refusée avec `busy`. Aucune opération en cours n'est interrompue implicitement.
+- **Libération** : quand le moteur est détaché de Flutter (`onDetachedFromEngine`), il annule l'export en cours et supprime son fichier partiel, libère le lecteur et la texture, puis ferme le flux d'événements.
+
+---
+
+## 2. Objets échangés
+
+### 2.1. `MediaInfo`
+
+Décrit une vidéo sélectionnée.
+
+| Champ | Type | Description |
+|---|---|---|
+| `uri` | `String` | URI `content://` telle que renvoyée par le sélecteur. Elle n'est jamais convertie en chemin de fichier. |
+| `durationMs` | `int` | Durée totale |
+| `width` | `int` | Largeur affichée, rotation appliquée |
+| `height` | `int` | Hauteur affichée, rotation appliquée |
+| `displayName` | `String?` | Nom du fichier s'il est disponible |
+
+### 2.2. `CompositionSpec`
+
+Description sérialisée d'une composition. Flutter la construit, le moteur la transforme en `Composition` Media3. **La même description sert à la prévisualisation et à l'export.**
+
+```json
+{
+  "clips": [
+    { "uri": "content://...", "startMs": 1000, "endMs": 4000 },
+    { "uri": "content://...", "startMs": 0,    "endMs": 2500 }
+  ]
+}
+```
+
+Les clips sont lus à la suite, dans l'ordre de la liste, et chacun garde sa piste audio. Le moteur valide la description et la refuse avec `invalid_argument` dans ces cas :
+
+- `clips` est absent ou vide ;
+- `uri` est absent ou vide ;
+- `startMs < 0` ;
+- `endMs <= startMs`.
+
+Le moteur ne vérifie pas `endMs` par rapport à la durée du média, ce qui l'obligerait à relire chaque fichier. C'est Flutter qui garantit `endMs <= MediaInfo.durationMs`.
+
+P0 ne prévoit ni vitesse, ni recadrage, ni texte, ni audio additionnel. Ces champs s'ajouteront en P1 avec une nouvelle version du contrat.
+
+### 2.3. `EngineError`
+
+Les erreurs passent par deux chemins :
+
+- **une commande échoue** : `PlatformException` avec `code`, `message` et éventuellement `details` ;
+- **une opération asynchrone échoue** (export, lecture) : événement `*.failed` portant les mêmes champs `code`, `message` et `details`.
+
+`message` est un texte technique en anglais, destiné aux journaux. Il n'est jamais affiché tel quel à l'utilisateur. `details` est une `Map` facultative, par exemple `{"nativeErrorCode": 2005, "nativeErrorName": "ERROR_CODE_IO_FILE_NOT_FOUND"}`.
+
+---
+
+## 3. Méthodes
+
+| Méthode | Arguments | Résultat | Erreurs possibles |
+|---|---|---|---|
+| `getEngineInfo` | aucun | `{contractVersion: int, platform: "android", osVersion: String, mediaFramework: "media3", mediaFrameworkVersion: String}` | `internal` |
+| `pickVideo` | aucun | `MediaInfo`, ou `null` si l'utilisateur annule | `busy`, `no_activity`, `media_unreadable`, `internal` |
+| `previewCreate` | `{composition: CompositionSpec}` | `{textureId: int}` | `invalid_argument`, `busy`, `internal` |
+| `previewPlay` | aucun | `null` | `invalid_state` |
+| `previewPause` | aucun | `null` | `invalid_state` |
+| `previewSeekTo` | `{positionMs: int}` | `null` | `invalid_argument`, `invalid_state` |
+| `previewDispose` | aucun | `null` (sans effet s'il n'y a pas de prévisualisation) | aucune |
+| `exportStart` | `{composition: CompositionSpec}` | `{exportId: String}` | `invalid_argument`, `busy`, `insufficient_storage`, `internal` |
+| `exportCancel` | `{exportId: String}` | `null` (sans effet si l'export est déjà terminé) | `invalid_argument` |
+
+Précisions :
+
+- **`pickVideo`** ouvre le sélecteur système de médias, limité aux vidéos. Il ne demande aucune permission d'exécution. Les métadonnées sont lues avant de répondre : une vidéo illisible renvoie `media_unreadable` et non un `MediaInfo` incomplet.
+- **`previewCreate`** crée la texture et le lecteur, puis prépare la composition. Le lecteur est en pause. La taille de la vidéo et la durée totale arrivent ensuite dans l'événement `preview.state`.
+- **`previewSeekTo`** prend une position dans la composition entière, pas dans un clip. Une position au-delà de la durée est ramenée à la fin.
+- **`exportStart`** produit un MP4 en H.264 et AAC, à la résolution de la source (réglage par défaut de Transformer). Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.
+
+---
+
+## 4. Événements
+
+Chaque événement est une `Map` qui contient au moins `type: String`.
+
+### 4.1. Prévisualisation
+
+| `type` | Champs | Émis quand |
+|---|---|---|
+| `preview.state` | `textureId`, `state` (`"buffering"`, `"ready"`, `"ended"`), `isPlaying: bool`, `durationMs: int?`, `videoWidth: int?`, `videoHeight: int?` | À chaque changement d'état du lecteur ou de taille vidéo |
+| `preview.position` | `textureId`, `positionMs: int` | Toutes les 200 ms environ pendant la lecture, et après chaque déplacement |
+| `preview.failed` | `textureId`, `code`, `message`, `details?` | Erreur de lecture. Le lecteur est alors inutilisable : Flutter appelle `previewDispose`. |
+
+### 4.2. Export
+
+| `type` | Champs | Émis quand |
+|---|---|---|
+| `export.progress` | `exportId`, `percent: int?` (0 à 100) | Toutes les 200 ms environ, par interrogation de `Transformer.getProgress()`. `percent` vaut `null` tant que Media3 ne fournit pas de progression. |
+| `export.completed` | `exportId`, `path: String`, `sizeBytes: int`, `durationMs: int` | Fichier final écrit |
+| `export.cancelled` | `exportId` | Annulation terminée et fichier partiel supprimé |
+| `export.failed` | `exportId`, `code`, `message`, `details?` | Échec. Le fichier partiel est déjà supprimé. |
+
+Chaque export se termine par **exactement un** des événements `completed`, `cancelled` ou `failed`.
+
+`path` n'est exposé qu'en P0, pour vérifier le fichier avec `adb pull`. En P1, il sera remplacé par l'URI MediaStore de la vidéo dans la galerie.
+
+---
+
+## 5. Codes d'erreur
+
+| Code | Signification |
+|---|---|
+| `invalid_argument` | Arguments absents, mal typés ou incohérents |
+| `invalid_state` | Commande impossible dans l'état actuel (par exemple `previewPlay` sans prévisualisation) |
+| `busy` | Une opération du même type est déjà en cours |
+| `no_activity` | Le moteur n'est attaché à aucune activité, donc le sélecteur ne peut pas s'ouvrir |
+| `media_unreadable` | Média introuvable, accès refusé ou fichier corrompu |
+| `unsupported_format` | Conteneur ou codec que l'appareil ne sait pas décoder ou encoder |
+| `insufficient_storage` | Espace disque insuffisant pour l'export |
+| `export_failed` | Autre échec d'export |
+| `preview_failed` | Autre échec de lecture |
+| `internal` | Exception inattendue, capturée à la frontière du moteur |
+
+Côté Dart, un code inconnu (par exemple venant d'une version future du moteur) est converti en `internal`, sans plantage. Une méthode que le moteur ne connaît pas (`notImplemented`, ou `MissingPluginException` côté Dart) est aussi convertie en `internal`, avec un message qui le précise.
+
+### 5.1. Correspondance avec les erreurs Media3
+
+Correspondance initiale. Elle sera vérifiée sur les constantes de Media3 1.11.1 à l'étape 7, puis couverte par des tests unitaires Kotlin.
+
+| Code Fupi | `ExportException` (export) | `PlaybackException` (prévisualisation) |
+|---|---|---|
+| `media_unreadable` | `ERROR_CODE_IO_FILE_NOT_FOUND`, `ERROR_CODE_IO_NO_PERMISSION`, autres `ERROR_CODE_IO_*` en lecture | `ERROR_CODE_IO_FILE_NOT_FOUND`, `ERROR_CODE_IO_NO_PERMISSION`, `ERROR_CODE_PARSING_CONTAINER_MALFORMED` |
+| `unsupported_format` | `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED`, `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` | `ERROR_CODE_DECODING_FORMAT_UNSUPPORTED`, `ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED` |
+| `insufficient_storage` | Vérification préalable de l'espace, puis erreur d'écriture due à un disque plein | sans objet |
+| `export_failed` / `preview_failed` | Tous les autres codes | Tous les autres codes |
+
+Le code Media3 d'origine est toujours transmis dans `details` (`nativeErrorCode`, `nativeErrorName`).
+
+---
+
+## 6. Organisation du code
+
+| Côté | Emplacement | Responsabilité |
+|---|---|---|
+| Kotlin | `android/app/src/main/kotlin/com/imaratech/fupi/engine/` | Plugin enregistré dans `MainActivity`, décodage des arguments, conversion des erreurs, prévisualisation, export. Aucune logique d'interface. |
+| Dart | `lib/core/engine/` | Seul point d'accès aux canaux : appels typés, flux d'événements typé, conversion des `PlatformException` en `EngineError` |
+| Dart | `lib/features/poc_lab/` | Écran de test interne à P0. Il n'appelle que `lib/core/engine/` et sera supprimé ou remplacé en P1. |
+
+La prévisualisation passe par une texture Flutter de type `SurfaceProducer`, dont la `Surface` sert de sortie vidéo au `CompositionPlayer`. La façon de gérer la perte et la recréation de cette `Surface` (mise en arrière-plan) sera vérifiée sur l'API du SDK Flutter installé à l'étape 5a, puis précisée ici.
+
+---
+
+## 7. Modèle de données du projet
+
+Pas encore défini : il s'agit d'une décision à prendre avant P1 (`docs/CONTEXT.md`, section 3.4). `CompositionSpec` décrit ce que le moteur doit lire ou exporter, pas un projet sauvegardé.
