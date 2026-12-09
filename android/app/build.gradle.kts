@@ -46,3 +46,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Exact version shared by every androidx.media3 artifact. See docs/decisions/0003-media3-version.md.
+val media3Version = "1.11.1"
+
+dependencies {
+    implementation("androidx.media3:media3-common:$media3Version")
+}
