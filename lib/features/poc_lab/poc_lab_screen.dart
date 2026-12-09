@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/engine/composition_spec.dart';
 import '../../core/engine/engine_client.dart';
 import '../../core/engine/engine_error.dart';
+import '../../core/engine/engine_event.dart';
 import '../../core/engine/engine_info.dart';
 import '../../core/engine/media_info.dart';
+import 'export_lab_controller.dart';
 import 'preview_lab_controller.dart';
 
 /// Internal P0 test screen. Replaced in P1, strings are not localized.
@@ -25,18 +27,24 @@ class _PocLabScreenState extends State<PocLabScreen> {
   late final PreviewLabController _preview = PreviewLabController(
     widget.engineClient,
   );
+  late final ExportLabController _export = ExportLabController(
+    widget.engineClient,
+  );
   MediaInfo? _first;
   MediaInfo? _second;
+  CompositionSpec? _lastComposition;
 
   @override
   void dispose() {
     _preview.dispose();
+    _export.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final MediaInfo? first = _first;
+    final CompositionSpec? lastComposition = _lastComposition;
     return Scaffold(
       appBar: AppBar(title: const Text('Fupi P0 lab')),
       body: ListView(
@@ -54,7 +62,20 @@ class _PocLabScreenState extends State<PocLabScreen> {
             onPicked: (MediaInfo picked) => setState(() => _second = picked),
           ),
           if (first != null)
-            _PreviewCard(first: first, second: _second, controller: _preview),
+            _PreviewCard(
+              first: first,
+              second: _second,
+              controller: _preview,
+              onOpened: (CompositionSpec composition) =>
+                  setState(() => _lastComposition = composition),
+            ),
+          if (first != null && lastComposition != null)
+            _ExportCard(
+              composition: lastComposition,
+              width: first.width,
+              height: first.height,
+              controller: _export,
+            ),
         ],
       ),
     );
@@ -184,11 +205,15 @@ class _PreviewCard extends StatefulWidget {
     required this.first,
     required this.second,
     required this.controller,
+    required this.onOpened,
   });
 
   final MediaInfo first;
   final MediaInfo? second;
   final PreviewLabController controller;
+
+  /// Called with each composition sent to the preview.
+  final ValueChanged<CompositionSpec> onOpened;
 
   @override
   State<_PreviewCard> createState() => _PreviewCardState();
@@ -210,6 +235,7 @@ class _PreviewCardState extends State<_PreviewCard> {
           '${clips.map((ClipSpec c) => '${c.startMs}-${c.endMs} ms').join(' + ')}'
           ' = ${composition.durationMs} ms';
     });
+    widget.onOpened(composition);
     return widget.controller.open(
       composition,
       width: widget.first.width,
@@ -265,7 +291,11 @@ class _PreviewCardState extends State<_PreviewCard> {
                     child: Center(
                       child: AspectRatio(
                         aspectRatio: aspectRatio,
-                        child: Texture(textureId: textureId),
+                        // Black like the padding bars of the exported file.
+                        child: ColoredBox(
+                          color: Colors.black,
+                          child: Texture(textureId: textureId),
+                        ),
                       ),
                     ),
                   ),
@@ -301,6 +331,74 @@ class _PreviewCardState extends State<_PreviewCard> {
                   Text(
                     '${preview.state.name}, '
                     '${preview.positionMs} / ${preview.durationMs ?? '?'} ms',
+                  ),
+                ],
+                if (error != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(_describeError(error)),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Exports the composition last sent to the preview, at the same size.
+class _ExportCard extends StatelessWidget {
+  const _ExportCard({
+    required this.composition,
+    required this.width,
+    required this.height,
+    required this.controller,
+  });
+
+  final CompositionSpec composition;
+  final int width;
+  final int height;
+  final ExportLabController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (BuildContext context, Widget? child) {
+            final int? percent = controller.percent;
+            final ExportCompletedEvent? result = controller.result;
+            final EngineError? error = controller.error;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                FilledButton(
+                  onPressed: controller.isRunning
+                      ? null
+                      : () => controller.start(
+                          composition,
+                          width: width,
+                          height: height,
+                        ),
+                  child: const Text('Export last preview'),
+                ),
+                if (controller.isRunning) ...<Widget>[
+                  const SizedBox(height: 12),
+                  LinearProgressIndicator(
+                    value: percent == null ? null : percent / 100,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    percent == null ? 'Exporting...' : 'Exporting $percent%',
+                  ),
+                ],
+                if (result != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Exported ${result.durationMs} ms, '
+                    '${result.sizeBytes} bytes\n${result.path}',
                   ),
                 ],
                 if (error != null) ...<Widget>[

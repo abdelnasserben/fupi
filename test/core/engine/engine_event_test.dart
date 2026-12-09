@@ -77,6 +77,46 @@ void main() {
     expect(error.details, <String, Object?>{'nativeErrorCode': 4003});
   });
 
+  test('parses export events', () {
+    expect(
+      EngineEvent.tryParse(<Object?, Object?>{
+        'type': 'export.progress',
+        'exportId': 'e1',
+        'percent': null,
+      }),
+      isA<ExportProgressEvent>().having(
+        (ExportProgressEvent e) => e.percent,
+        'percent',
+        isNull,
+      ),
+    );
+    expect(
+      EngineEvent.tryParse(<Object?, Object?>{
+        'type': 'export.completed',
+        'exportId': 'e1',
+        'path': '/data/exports/e1.mp4',
+        'sizeBytes': 1000,
+        'durationMs': 6000,
+      }),
+      isA<ExportCompletedEvent>()
+          .having((ExportCompletedEvent e) => e.exportId, 'exportId', 'e1')
+          .having((ExportCompletedEvent e) => e.durationMs, 'durationMs', 6000),
+    );
+    expect(
+      EngineEvent.tryParse(<Object?, Object?>{
+        'type': 'export.failed',
+        'exportId': 'e1',
+        'code': 'export_failed',
+        'message': 'Muxer',
+      }),
+      isA<ExportFailedEvent>().having(
+        (ExportFailedEvent e) => e.error.code,
+        'code',
+        EngineErrorCode.exportFailed,
+      ),
+    );
+  });
+
   test('returns null for unknown or malformed events', () {
     expect(EngineEvent.tryParse(null), isNull);
     expect(EngineEvent.tryParse('preview.state'), isNull);

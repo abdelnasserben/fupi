@@ -97,7 +97,7 @@ Les erreurs passent par deux chemins :
 | `previewPause` | aucun | `null` | `invalid_state` |
 | `previewSeekTo` | `{positionMs: int}` | `null` | `invalid_argument`, `invalid_state` |
 | `previewDispose` | aucun | `null` (sans effet s'il n'y a pas de prévisualisation) | aucune |
-| `exportStart` | `{composition: CompositionSpec}` | `{exportId: String}` | `invalid_argument`, `busy`, `insufficient_storage`, `internal` |
+| `exportStart` | `{composition: CompositionSpec, width: int, height: int}` | `{exportId: String}` | `invalid_argument`, `busy`, `insufficient_storage`, `internal` |
 | `exportCancel` | `{exportId: String}` | `null` (sans effet si l'export est déjà terminé) | `invalid_argument` |
 
 Précisions :
@@ -112,7 +112,8 @@ Précisions :
   - La première transition d'état peut être émise pendant la création, donc avant que Flutter connaisse le `textureId`. Le côté Dart doit conserver les événements reçus pendant l'appel.
 - **Arrière-plan** : le moteur met la prévisualisation en pause dès que l'application n'est plus visible (Accueil, verrouillage, bouton retour qui renvoie la tâche en arrière-plan). L'événement `preview.state` habituel (`isPlaying: false`) est alors émis, et la lecture ne reprend pas automatiquement au retour. Sur Android, ce déclencheur est `onActivityStopped`, si bien qu'en multi-fenêtre la lecture continue tant que l'application reste visible.
 - **`previewSeekTo`** prend une position dans la composition entière, pas dans un clip. Une position au-delà de la durée est ramenée à la fin.
-- **`exportStart`** produit un MP4 en H.264 et AAC, à la résolution de la source (réglage par défaut de Transformer). Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.
+- **Taille de sortie commune.** `previewCreate` et `exportStart` reçoivent les mêmes `width` et `height` (de 1 à 4096). Le moteur applique à chaque clip un effet Media3 `Presentation` (`LAYOUT_SCALE_TO_FIT`) vers cette taille, dans la prévisualisation comme dans l'export. Un clip d'une autre forme est donc ajusté sans déformation, avec des bandes de remplissage, et la prévisualisation montre exactement le cadre exporté. Les bandes sont transparentes dans la texture : Flutter affiche un fond noir derrière elle pour reproduire le fichier.
+- **`exportStart`** produit un MP4 en H.264 et AAC, à la taille demandée. Le fichier est écrit dans le stockage privé de l'application, sous `exports/<exportId>.mp4`. La copie vers la galerie via MediaStore est prévue en P1. La place disponible est vérifiée avant de démarrer.
 
 ---
 

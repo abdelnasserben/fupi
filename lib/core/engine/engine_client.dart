@@ -93,6 +93,28 @@ class EngineClient {
     await _invoke('previewDispose');
   }
 
+  /// Starts exporting [composition] at [width]x[height] to an MP4 file.
+  ///
+  /// Returns the export id. Progress and outcome arrive as [ExportEvent]s.
+  Future<String> exportStart(
+    CompositionSpec composition, {
+    required int width,
+    required int height,
+  }) async {
+    final Object? result = await _invoke('exportStart', <String, Object?>{
+      'composition': composition.toMap(),
+      'width': width,
+      'height': height,
+    });
+    if (result case {'exportId': final String exportId}) {
+      return exportId;
+    }
+    throw EngineError(
+      EngineErrorCode.internal,
+      'Unexpected exportStart result: $result',
+    );
+  }
+
   Future<Object?> _invoke(String method, [Object? arguments]) async {
     try {
       return await _methodChannel.invokeMethod<Object?>(method, arguments);

@@ -33,7 +33,7 @@ internal class PreviewController(
         if (session != null) {
             throw EngineException(EngineErrorCode.BUSY, "A preview already exists")
         }
-        return Session(spec.toMedia3Composition(), Size(width, height))
+        return Session(spec.toMedia3Composition(width, height), Size(width, height))
             .also { session = it }
             .textureId
     }

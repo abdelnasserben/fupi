@@ -26,12 +26,14 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
     private var mediaInfoReader: MediaInfoReader? = null
     private var backgroundExecutor: ExecutorService? = null
     private var preview: PreviewController? = null
+    private var export: ExportController? = null
     private var activityStopObserver: ActivityStopObserver? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         mediaInfoReader = MediaInfoReader(binding.applicationContext)
         backgroundExecutor = Executors.newSingleThreadExecutor()
         preview = PreviewController(binding.applicationContext, binding.textureRegistry, events)
+        export = ExportController(binding.applicationContext, events)
         methodChannel = MethodChannel(binding.binaryMessenger, METHOD_CHANNEL).also {
             it.setMethodCallHandler(this)
         }
@@ -45,6 +47,8 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         methodChannel = null
         preview?.dispose()
         preview = null
+        export?.release()
+        export = null
         events.close()
         eventChannel?.setStreamHandler(null)
         eventChannel = null
@@ -96,6 +100,7 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                     preview?.dispose()
                     result.success(null)
                 }
+                "exportStart" -> result.success(exportStart(call))
                 else -> result.notImplemented()
             }
         } catch (e: Exception) {
@@ -144,12 +149,27 @@ class EnginePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
     private fun previewCreate(call: MethodCall): Map<String, Any?> {
         val arguments = call.argumentMap()
         val spec = CompositionSpec.fromArgument(arguments["composition"])
-        val width = arguments.readLong("width")
-        val height = arguments.readLong("height")
+        val (width, height) = arguments.readOutputSize()
+        return mapOf("textureId" to requirePreview().create(spec, width, height))
+    }
+
+    private fun exportStart(call: MethodCall): Map<String, Any?> {
+        val arguments = call.argumentMap()
+        val spec = CompositionSpec.fromArgument(arguments["composition"])
+        val (width, height) = arguments.readOutputSize()
+        val controller = export
+            ?: throw EngineException(EngineErrorCode.INTERNAL, "Engine is not attached")
+        return mapOf("exportId" to controller.start(spec, width, height))
+    }
+
+    /** Reads the `width` and `height` output frame size shared by preview and export. */
+    private fun Map<*, *>.readOutputSize(): Pair<Int, Int> {
+        val width = readLong("width")
+        val height = readLong("height")
         if (width !in 1..MAX_OUTPUT_DIMENSION || height !in 1..MAX_OUTPUT_DIMENSION) {
             invalidArgument("width and height must be between 1 and $MAX_OUTPUT_DIMENSION")
         }
-        return mapOf("textureId" to requirePreview().create(spec, width.toInt(), height.toInt()))
+        return width.toInt() to height.toInt()
     }
 
     private fun previewSeekTo(call: MethodCall) {

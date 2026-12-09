@@ -183,6 +183,32 @@ void main() {
       );
     });
 
+    test('exportStart returns the export id', () async {
+      mockEngine((MethodCall call) async {
+        expect(call.method, 'exportStart');
+        return <String, Object?>{'exportId': 'e1'};
+      });
+
+      final String exportId = await EngineClient().exportStart(
+        CompositionSpec(<ClipSpec>[
+          ClipSpec.trimmed(
+            const MediaInfo(
+              uri: 'content://media/video/1',
+              durationMs: 1000,
+              width: 1080,
+              height: 1920,
+            ),
+            startMs: 0,
+            endMs: 1000,
+          ),
+        ]),
+        width: 1080,
+        height: 1920,
+      );
+
+      expect(exportId, 'e1');
+    });
+
     test('previewPlay converts invalid_state', () async {
       mockEngine((MethodCall call) async {
         throw PlatformException(code: 'invalid_state', message: 'No preview');

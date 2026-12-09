@@ -57,6 +57,35 @@ sealed class EngineEvent {
           textureId: textureId,
           error: EngineError.fromWire(code, message, raw['details']),
         ),
+      {
+        'type': 'export.progress',
+        'exportId': final String exportId,
+        'percent': final int? percent,
+      } =>
+        ExportProgressEvent(exportId: exportId, percent: percent),
+      {
+        'type': 'export.completed',
+        'exportId': final String exportId,
+        'path': final String path,
+        'sizeBytes': final int sizeBytes,
+        'durationMs': final int durationMs,
+      } =>
+        ExportCompletedEvent(
+          exportId: exportId,
+          path: path,
+          sizeBytes: sizeBytes,
+          durationMs: durationMs,
+        ),
+      {
+        'type': 'export.failed',
+        'exportId': final String exportId,
+        'code': final String code,
+        'message': final String? message,
+      } =>
+        ExportFailedEvent(
+          exportId: exportId,
+          error: EngineError.fromWire(code, message, raw['details']),
+        ),
       _ => null,
     };
   }
@@ -97,6 +126,42 @@ class PreviewPositionEvent extends PreviewEvent {
 /// The player is unusable after this event: dispose the preview.
 class PreviewFailedEvent extends PreviewEvent {
   const PreviewFailedEvent({required super.textureId, required this.error});
+
+  final EngineError error;
+}
+
+/// Events about the export [exportId].
+sealed class ExportEvent extends EngineEvent {
+  const ExportEvent({required this.exportId});
+
+  final String exportId;
+}
+
+class ExportProgressEvent extends ExportEvent {
+  const ExportProgressEvent({required super.exportId, this.percent});
+
+  /// From 0 to 100, `null` while Media3 cannot estimate it.
+  final int? percent;
+}
+
+/// The export ended with a playable file.
+class ExportCompletedEvent extends ExportEvent {
+  const ExportCompletedEvent({
+    required super.exportId,
+    required this.path,
+    required this.sizeBytes,
+    required this.durationMs,
+  });
+
+  /// App-private path, exposed in P0 only for checks with `adb pull`.
+  final String path;
+  final int sizeBytes;
+  final int durationMs;
+}
+
+/// The export failed. Its partial file is already deleted.
+class ExportFailedEvent extends ExportEvent {
+  const ExportFailedEvent({required super.exportId, required this.error});
 
   final EngineError error;
 }
